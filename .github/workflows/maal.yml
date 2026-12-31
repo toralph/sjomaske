@@ -1,4 +1,4 @@
-name: Mål landsbygget
+name: Bygg sjømaska
 
 on:
   workflow_dispatch:
@@ -8,46 +8,109 @@ on:
         type: choice
         options: ["11_Rogaland", "0000_Norge"]
         default: "11_Rogaland"
+      last_opp:
+        description: Last opp generasjonen til R2 (berre frå main)
+        type: boolean
+        default: false
+      gjeldande:
+        description: Set han som gjeldande for appen (berre heile landet)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: sjomaske-${{ inputs.last_opp && 'opplasting' || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
-  maal:
+  bygg:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
+    steps:
+      - name: Kontroller vala
+        if: ${{ (inputs.last_opp && github.ref != 'refs/heads/main') || (inputs.gjeldande && (!inputs.last_opp || inputs.omrade != '0000_Norge')) }}
+        run: |
+          echo "::error::Opplasting skjer frå main, og berre ei opplasta landsmaske kan bli gjeldande."
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Bygg, test og pakk
+        env:
+          OMRADE: ${{ inputs.omrade }}
+        run: |
+          mkdir "$RUNNER_TEMP/ut"
+          docker run --rm \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/ut,dst=/ut" \
+            --env OMRADE --env PYTHONDONTWRITEBYTECODE=1 \
+            debian:13.6-slim@sha256:d7e12182ce18b85b93007c1dedf31f2d29e01ccf3182cc4017c709b6259bc132 \
+            sh -euc '
+              . /repo/verktoy/bygg_og_test.sh
+              mkdir /tmp/data /ut/fliser
+              cd /tmp/data
+              for lag in Dybdedata N50Kartdata; do
+                fil=Basisdata_${OMRADE}_25833_${lag}_FGDB.zip
+                curl -fsSL --retry 3 "https://nedlasting.geonorge.no/geonorge/Basisdata/$lag/FGDB/$fil" -o "$fil"
+                unzip -qo "$fil"
+              done
+              cd /ut/fliser
+              /usr/bin/time -v /tmp/landsmaal fgdb-filer \
+                /tmp/data/Basisdata_${OMRADE}_25833_Dybdedata_FGDB.gdb \
+                /tmp/data/Basisdata_${OMRADE}_25833_N50Kartdata_FGDB.gdb
+              sha256sum indeks.txt
+              /usr/bin/python3 $pub/pakk.py /ut/fliser /ut/pakke "$OMRADE" /tmp/data/*.zip
+            '
+          cd "$RUNNER_TEMP/ut/pakke"
+          cat maske/generasjon.json klassar/generasjon.json; ls -l maske
+          echo "Filer: $(find . -type f | wc -l), storleik: $(du -sh --apparent-size . | cut -f1)"
+
+      - name: Gjer pakka klar for publiseringsjobben
+        if: ${{ inputs.last_opp }}
+        run: tar -C "$RUNNER_TEMP/ut/pakke" -cf "$RUNNER_TEMP/pakke.tar" maske klassar
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ inputs.last_opp }}
+        with:
+          name: pakke
+          path: ${{ runner.temp }}/pakke.tar
+          compression-level: 0
+          retention-days: 1
+
+  # Berre denne jobben får R2-nøklane. Dei ligg i miljøet r2-produksjon, som er avgrensa til main.
+  publiser:
+    needs: bygg
+    if: ${{ inputs.last_opp && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    environment: r2-produksjon
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Bygg, test og mål
-        env:
-          OMRADE: ${{ inputs.omrade }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: pakke
+          path: ${{ runner.temp }}
+
+      - name: Pakk ut og installer, utan nøklar
         run: |
-          nproc; free -h; df -h /
-          docker run --rm \
-            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
-            --env OMRADE --env PYTHONDONTWRITEBYTECODE=1 \
-            debian:13.6-slim@sha256:d7e12182ce18b85b93007c1dedf31f2d29e01ccf3182cc4017c709b6259bc132 \
-            sh -euc '
-              apt-get update -qq
-              apt-get install -yq --no-install-recommends ca-certificates curl unzip time g++ libdeflate-dev libgdal-dev=3.10.3+dfsg-1 python3-gdal=3.10.3+dfsg-1 python3-numpy=1:2.2.4+ds-1 >/dev/null
-              src=/repo/verktoy/maaling/sjomaske
-              g++ -std=c++17 -O3 $(gdal-config --cflags) $src/landsmaal.cpp $(gdal-config --libs) -ldeflate -o /tmp/landsmaal
-              /usr/bin/python3 -m unittest discover -s $src -p "test_*.py"
-              /usr/bin/python3 $src/test_landsmaal.py /tmp/landsmaal
-              mkdir /tmp/data /tmp/ut
-              cd /tmp/data
-              for lag in Dybdedata N50Kartdata; do
-                fil=Basisdata_${OMRADE}_25833_${lag}_FGDB.zip
-                curl -fsSL --retry 3 "https://nedlasting.geonorge.no/geonorge/Basisdata/$lag/FGDB/$fil" -o "$fil"
-                ls -l "$fil"; unzip -q "$fil"; rm "$fil"
-              done
-              du -sh /tmp/data
-              cd /tmp/ut
-              /usr/bin/time -v /tmp/landsmaal fgdb \
-                /tmp/data/Basisdata_${OMRADE}_25833_Dybdedata_FGDB.gdb \
-                /tmp/data/Basisdata_${OMRADE}_25833_N50Kartdata_FGDB.gdb
-              ls -l indeks.txt; sha256sum indeks.txt
-            '
+          mkdir "$RUNNER_TEMP/pakke"
+          tar -C "$RUNNER_TEMP/pakke" -xf "$RUNNER_TEMP/pakke.tar"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q --require-hashes --only-binary :all: -r verktoy/publisering/krav.txt
+
+      - name: Last opp til R2
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: kulturavtrykk-sjomaske
+          VAL: ${{ inputs.gjeldande && '--gjeldande' || '' }}
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" verktoy/publisering/last_opp.py "$RUNNER_TEMP/pakke" $VAL
