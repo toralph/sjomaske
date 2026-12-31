@@ -29,7 +29,12 @@ Generasjonen følgjer innhaldet: nye kjeldefiler som gir same maske, gir same ge
 Fliser og indeksar er pakka med gzip som filinnhald, utan `Content-Encoding`. Koordinatane er EPSG:25833,
 og `{x}_{y}` er sørvesthjørnet delt på flisstorleiken. `slaa_opp` i `pakk.py` viser korleis indeksen blir lesen.
 
-Hemmelegheiter i repoet: `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` og `R2_SECRET_ACCESS_KEY`, avgrensa til den eine bøtta.
+Nøklane `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` og `R2_SECRET_ACCESS_KEY` (avgrensa til den eine bøtta) ligg som
+hemmelegheiter i miljøet `r2-produksjon` (Settings → Environments), avgrensa til greina `main`. Ikkje legg dei
+som repo-hemmelegheiter: då kan ein arbeidsflyt på kva grein som helst lese dei.
+
+Vernet mot overskriving: generasjonane blir rekna ut på nytt før opplasting, og R2 får `If-None-Match`/`If-Match`
+på alle skriv. Nettet i indeksen dekkjer berre fliser med sjø.
 
 ## Data og kreditering
 

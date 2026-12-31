@@ -1,5 +1,6 @@
 """Syntetisk kontroll av dei to leveringsnivåa, utan kjeldearkiv."""
 
+import gzip
 from pathlib import Path
 import random
 import subprocess
@@ -11,6 +12,29 @@ from osgeo import ogr, osr
 
 import bygg
 from kontroll_landsmaal import kontroller, les
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "publisering"))
+import pakk  # noqa: E402
+
+
+def kontroller_pakke(rot, indeks, kjelder):
+    """Pakk ekte fliser frå byggjaren, og les dei slik klienten skal: storleik, bitrekkjefølgje og indeks."""
+    pakk.pakk(rot, rot / "pakke", "0000_Norge", kjelder)
+    info = pakk.kontroller(rot / "pakke" / "maske")
+    for slag, (namn, _, _) in pakk.NIVAA.items():
+        nett = info["nivaa"][namn]
+        n = 160 if slag == "g" else 1000
+        oppslag = gzip.decompress((rot / "pakke" / "maske" / f"{namn}.indeks").read_bytes())
+        for (s, x, y), verdi in indeks.items():
+            if s != slag:
+                continue
+            kode = pakk.slaa_opp(oppslag, nett, x, y)
+            np.testing.assert_equal(kode, {"f": pakk.FIL, "1": pakk.SJO, "0": pakk.UTAN}[verdi])
+            if kode == pakk.FIL:
+                data = gzip.decompress((rot / "pakke" / "maske" / namn / f"{x}_{y}.bin").read_bytes())
+                np.testing.assert_equal(len(data), n * n // 8)
+                bit = np.unpackbits(np.frombuffer(data, np.uint8), bitorder="big").reshape(n, n)
+                np.testing.assert_array_equal(bit, les(rot, indeks, slag, x, y))
 
 
 def kjelde(sti, lag):
@@ -192,6 +216,7 @@ def main():
             np.testing.assert_array_equal(g[118:122, col], [1, 0, 0, 1])
         np.testing.assert_equal(indeks["m", 2, 6002], "1")
         np.testing.assert_equal((rot / "m2_6002.gz").exists(), False)
+        kontroller_pakke(rot, indeks, [sjø, vatn])
 
 
 if __name__ == "__main__":

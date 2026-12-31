@@ -50,14 +50,7 @@ jobs:
             --env OMRADE --env PYTHONDONTWRITEBYTECODE=1 \
             debian:13.6-slim@sha256:d7e12182ce18b85b93007c1dedf31f2d29e01ccf3182cc4017c709b6259bc132 \
             sh -euc '
-              apt-get update -qq
-              apt-get install -yq --no-install-recommends ca-certificates curl unzip time g++ libdeflate-dev libgdal-dev=3.10.3+dfsg-1 python3-gdal=3.10.3+dfsg-1 python3-numpy=1:2.2.4+ds-1 >/dev/null
-              src=/repo/verktoy/maaling/sjomaske
-              pub=/repo/verktoy/publisering
-              g++ -std=c++17 -O3 $(gdal-config --cflags) $src/landsmaal.cpp $(gdal-config --libs) -ldeflate -o /tmp/landsmaal
-              /usr/bin/python3 -m unittest discover -s $src -p "test_*.py"
-              /usr/bin/python3 -m unittest discover -s $pub -p "test_*.py"
-              /usr/bin/python3 $src/test_landsmaal.py /tmp/landsmaal
+              . /repo/verktoy/bygg_og_test.sh
               mkdir /tmp/data /ut/fliser
               cd /tmp/data
               for lag in Dybdedata N50Kartdata; do
@@ -76,8 +69,43 @@ jobs:
           cat maske/generasjon.json klassar/generasjon.json; ls -l maske
           echo "Filer: $(find . -type f | wc -l), storleik: $(du -sh --apparent-size . | cut -f1)"
 
-      - name: Last opp til R2
+      - name: Gjer pakka klar for publiseringsjobben
         if: ${{ inputs.last_opp }}
+        run: tar -C "$RUNNER_TEMP/ut/pakke" -cf "$RUNNER_TEMP/pakke.tar" maske klassar
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ inputs.last_opp }}
+        with:
+          name: pakke
+          path: ${{ runner.temp }}/pakke.tar
+          compression-level: 0
+          retention-days: 1
+
+  # Berre denne jobben får R2-nøklane. Dei ligg i miljøet r2-produksjon, som er avgrensa til main.
+  publiser:
+    needs: bygg
+    if: ${{ inputs.last_opp && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    environment: r2-produksjon
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: pakke
+          path: ${{ runner.temp }}
+
+      - name: Pakk ut og installer, utan nøklar
+        run: |
+          mkdir "$RUNNER_TEMP/pakke"
+          tar -C "$RUNNER_TEMP/pakke" -xf "$RUNNER_TEMP/pakke.tar"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q --require-hashes --only-binary :all: -r verktoy/publisering/krav.txt
+
+      - name: Last opp til R2
         env:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -85,6 +113,4 @@ jobs:
           R2_BUCKET: kulturavtrykk-sjomaske
           VAL: ${{ inputs.gjeldande && '--gjeldande' || '' }}
         run: |
-          python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install -q boto3==1.40.0
-          "$RUNNER_TEMP/venv/bin/python" verktoy/publisering/last_opp.py "$RUNNER_TEMP/ut/pakke" $VAL
+          "$RUNNER_TEMP/venv/bin/python" verktoy/publisering/last_opp.py "$RUNNER_TEMP/pakke" $VAL

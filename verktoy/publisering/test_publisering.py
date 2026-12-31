@@ -1,10 +1,12 @@
 import gzip
 import hashlib
+import io
 import json
 from pathlib import Path
 import sys
 import tarfile
 from tempfile import TemporaryDirectory
+import time
 import unittest
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -24,9 +26,16 @@ g -5 1615 1
 """
 
 
+class Avvist(Exception):
+    """Same form som botocore.exceptions.ClientError ved 412."""
+
+    response = {"ResponseMetadata": {"HTTPStatusCode": 412}}
+
+
 class FalskR2:
     def __init__(self):
         self.filer, self.rekkje, self.feil_etter = {}, [], None
+        self.foer_skriving = lambda nykel: None  # for å spele ein samtidig opplastar
 
     def get_paginator(self, _):
         return self
@@ -35,9 +44,17 @@ class FalskR2:
         yield {"Contents": [{"Key": k, "ETag": f'"{hashlib.md5(v).hexdigest()}"'}
                             for k, v in self.filer.items() if k.startswith(Prefix)]}
 
-    def put_object(self, Bucket, Key, Body, **_):
+    def get_object(self, Bucket, Key):
+        return {"Body": io.BytesIO(self.filer[Key])}
+
+    def put_object(self, Bucket, Key, Body, IfNoneMatch=None, IfMatch=None, **_):
         if self.feil_etter is not None and len(self.filer) >= self.feil_etter:
             raise OSError("brot")
+        self.foer_skriving(Key)
+        gammal = self.filer.get(Key)
+        if (IfNoneMatch and gammal is not None) or (
+                IfMatch and (gammal is None or IfMatch != f'"{hashlib.md5(gammal).hexdigest()}"')):
+            raise Avvist
         self.filer[Key] = Body
         self.rekkje.append(Key)
 
@@ -136,6 +153,89 @@ class Publisering(unittest.TestCase):
         with self.assertRaises(ValueError):
             last_opp.last_opp(r2, "b", self.pakke, True)
         self.assertEqual(r2.filer, {})
+
+    def test_endra_lokal_fil_blir_ikkje_publisert(self):
+        self.pakk()
+        (self.pakke / "maske" / "1m" / "-23_6466.bin").write_bytes(b"anna")
+        r2 = FalskR2()
+        with self.assertRaises(ValueError):
+            last_opp.last_opp(r2, "b", self.pakke, True)
+        self.assertEqual(r2.filer, {})
+
+    def test_klassar_fraa_ei_anna_maske_blir_avviste(self):
+        self.pakk()
+        (self.ut / "indeks.txt").write_text(INDEKS.replace("m -18 6463 0", "m -18 6463 1"))
+        ny = self.pakke.parent / "b"
+        self.pakk(mappe=ny)
+        (ny / "klassar").rename(ny / "gamle")
+        (self.pakke / "klassar").rename(ny / "klassar")
+        with self.assertRaises(ValueError):
+            last_opp.last_opp(FalskR2(), "b", ny)
+
+    def test_oeydelagt_manifest_i_r2_blir_ikkje_gjeldande(self):
+        gen, _ = self.pakk()
+        r2 = FalskR2()
+        last_opp.last_opp(r2, "b", self.pakke)
+        for innhald in (b"tull", b"[]", b'{"generasjon": "anna"}'):
+            r2.filer[f"sjomaske/v1/g{gen}/generasjon.json"] = innhald
+            with self.assertRaises(ValueError):
+                last_opp.last_opp(r2, "b", self.pakke, True)
+        self.assertNotIn("sjomaske/v1/gjeldande.json", r2.filer)
+
+    def test_samtidig_opplastar_blir_ikkje_overskriven(self):
+        gen, _ = self.pakk()
+        nykel = f"sjomaske/v1/g{gen}/1m.indeks"
+        r2 = FalskR2()
+        r2.foer_skriving = lambda k: k == nykel and r2.filer.setdefault(k, b"anna")
+        with self.assertRaises(ValueError):
+            last_opp.last_opp(r2, "b", self.pakke, traadar=1)
+        self.assertEqual(r2.filer[nykel], b"anna")
+        self.assertFalse(any(k.endswith(".json") for k in r2.filer))
+
+    def test_samtidig_opplastar_med_same_innhald_er_greitt(self):
+        self.pakk()
+        a, b = FalskR2(), FalskR2()
+        last_opp.last_opp(a, "b", self.pakke, traadar=1)
+        b.foer_skriving = lambda k: k in a.filer and b.filer.setdefault(k, a.filer[k])
+        last_opp.last_opp(b, "b", self.pakke, traadar=1)
+        self.assertEqual(b.filer, a.filer)
+
+    def test_annan_aktivering_undervegs_blir_oppdaga(self):
+        self.pakk()
+        peikar = "sjomaske/v1/gjeldande.json"
+        for foer in (None, b"gammal"):
+            r2 = FalskR2()
+            if foer:
+                r2.filer[peikar] = foer
+            r2.foer_skriving = lambda k: k.endswith("1m.indeks") and r2.filer.update({peikar: b"annan"})
+            with self.assertRaises(ValueError):
+                last_opp.last_opp(r2, "b", self.pakke, True, traadar=1)
+            self.assertEqual(r2.filer[peikar], b"annan")
+
+    def test_stoppar_koen_ved_foerste_feil(self):
+        self.pakk()
+        r2 = FalskR2()
+        forsoek = []
+
+        def feil(nykel):
+            forsoek.append(nykel)
+            time.sleep(0.05)
+            raise OSError("brot")
+
+        r2.foer_skriving = feil
+        with self.assertRaises(OSError):
+            last_opp.last_opp(r2, "b", self.pakke, traadar=1)
+        self.assertLess(len(forsoek), 3)  # maska har tre filer
+
+    def test_ny_landflis_utanfor_gir_same_maske(self):
+        gen, _ = self.pakk()
+        (self.ut / "indeks.txt").write_text(INDEKS + "k 500 7000 3\nm 500 7000 0\ng 30 1800 0\n")
+        self.assertEqual(self.pakk(mappe=self.pakke.parent / "b")[0], gen)
+
+    def test_nivaa_utan_sjoe(self):
+        data, nett = pakk.pakk_nivaa({(1, 2): "0"})
+        self.assertEqual((data, nett["kolonnar"], nett["rader"]), (b"", 0, 0))
+        self.assertEqual(pakk.slaa_opp(data, nett, 1, 2), pakk.UTAN)
 
 
 if __name__ == "__main__":

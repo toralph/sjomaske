@@ -16,7 +16,6 @@ maskegenerasjon, også når klassane (til dømes ein innsjø) er endra.
 """
 
 import gzip
-import hashlib
 import io
 import json
 import os
@@ -26,8 +25,8 @@ import tarfile
 
 import numpy as np
 
-FORMAT = 1
-SLUTT = "generasjon.json"
+from generasjon import EPSG, FORMAT, SLUTT, innhaldssum, kontroller, sjekksum  # noqa: F401
+
 KLASSEBLOKK = 100  # kilometerfliser per side
 NIVAA = {"m": ("1m", 1, 1000), "g": ("25m", 25, 4000)}
 UTAN, SJO, FIL = 0, 1, 2
@@ -49,13 +48,19 @@ def les_indeks(tekst):
 
 
 def pakk_nivaa(fliser):
-    """2 bit per flis, radvis frå nord, mest signifikante bit først. Rader er fylte til heile byte."""
+    """2 bit per flis, radvis frå nord, mest signifikante bit først. Rader er fylte til heile byte.
+
+    Nettet dekkjer berre fliser med sjø, så ei ny flis med berre land ikkje gir ny generasjon.
+    """
+    fliser = {k: v for k, v in fliser.items() if v != "0"}
+    if not fliser:
+        return b"", {"vest": 0, "nord": 0, "kolonnar": 0, "rader": 0}
     xs, ys = zip(*fliser)
     x0, y1 = min(xs), max(ys)
     kol, rad = max(xs) - x0 + 1, y1 - min(ys) + 1
     verdiar = np.zeros((rad, (kol + 3) // 4 * 4), np.uint8)
     for (x, y), v in fliser.items():
-        verdiar[y1 - y, x - x0] = FIL if v == "f" else {"0": UTAN, "1": SJO}[v]
+        verdiar[y1 - y, x - x0] = FIL if v == "f" else {"1": SJO}[v]
     v = verdiar.reshape(rad, -1, 4)
     data = v[..., 0] << 6 | v[..., 1] << 4 | v[..., 2] << 2 | v[..., 3]
     return data.astype(np.uint8).tobytes(), {
@@ -88,17 +93,11 @@ def skriv_klassar(kjelde, maal, fliser):
     return len(blokker)
 
 
-def sjekksum(sti):
-    with open(sti, "rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
-
-
-def merk(mappe, fast, kjelder, **anna):
+def merk(mappe, fast, kjelder):
     """Skriv generasjon.json. Berre `fast` og filinnhaldet avgjer generasjonen; kjelder er opplysning."""
-    filer = {p.relative_to(mappe).as_posix(): sjekksum(p) for p in mappe.rglob("*") if p.is_file()}
-    sha = hashlib.sha256(json.dumps([fast, filer], sort_keys=True).encode()).hexdigest()
+    sha = innhaldssum(mappe, fast)
     (mappe / SLUTT).write_text(json.dumps({
-        "generasjon": sha[:16], "sha256": sha, **fast, **anna, "byggjar": sjekksum(BYGGJAR), "kjelder": kjelder,
+        "generasjon": sha[:16], "sha256": sha, **fast, "byggjar": sjekksum(BYGGJAR), "kjelder": kjelder,
         "kreditering": "© Kartverket, Sjøkart – Dybdedata og N50 Kartdata, CC BY 4.0. Bearbeidde som rastermaske.",
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return sha[:16]
@@ -124,7 +123,7 @@ def pakk(kjelde, maal, omrade, kjeldefiler):
     (klassar / "indeks.txt.gz").write_bytes(gzip.compress(raa, 9, mtime=0))
 
     kjelder = {Path(f).name: sjekksum(f) for f in kjeldefiler}
-    felles = {"format": FORMAT, "omrade": omrade, "epsg": 25833}
+    felles = {"format": FORMAT, "omrade": omrade, "epsg": EPSG}
     # dtmGenerasjon blir fylt ut når høgdedata har eigne generasjonar (kartapp #265).
     gen = merk(maske, {**felles, "dtmGenerasjon": None, "nivaa": nivaa}, kjelder)
     klassegen = merk(klassar, {**felles, "blokkKm": KLASSEBLOKK, "maske": gen}, kjelder)
