@@ -7,7 +7,26 @@ Byggjaren er flytta hit frå appkoden. Tilvisingar som `#892` og `ADR-0048` gjel
 - `bygg.py` er uavhengig kontroll (`test_landsmaal.py`).
 - [Målingar og metode](verktoy/maaling/sjomaske/landsmaal.md)
 
-Arbeidsflyten **Mål landsbygget** hentar ferske data, byggjer og målar tid og toppminne. Han publiserer ingenting.
+## Byggje og publisere
+
+Arbeidsflyten **Bygg sjømaska** (Actions) hentar ferske data, byggjer, testar og pakkar.
+Utan **Last opp** publiserer han ingenting. Med opplasting legg han ein ny, uforanderleg generasjon i
+R2-bøtta `kulturavtrykk-sjomaske`. Med **Set som gjeldande** byter appen til han.
+
+```
+sjomaske/v1/gjeldande.json               kva generasjon appen skal bruke
+sjomaske/v1/g{generasjon}/
+  generasjon.json                        rutenett, kjelder og kreditering (lasta opp sist)
+  1m.indeks, 25m.indeks                  2 bit per flis: 0 utan sjø, 1 heilt sjø, 2 har fil
+  1m/{x}_{y}.bin, 25m/{x}_{y}.bin        1 bit per celle, radvis frå nord
+  klassar/{X}_{Y}.tar                    alle klassane, samla per 100 × 100 km (ikkje for appen)
+  indeks.txt.gz                          full indeks frå byggjaren
+```
+
+Fliser og indeksar er pakka med gzip som filinnhald, utan `Content-Encoding`. Koordinatane er EPSG:25833,
+og `{x}_{y}` er sørvesthjørnet delt på flisstorleiken. `slaa_opp` i `pakk.py` viser korleis indeksen blir lesen.
+
+Hemmelegheiter i repoet: `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` og `R2_SECRET_ACCESS_KEY`, avgrensa til den eine bøtta.
 
 ## Data og kreditering
 

@@ -1,0 +1,117 @@
+import gzip
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tarfile
+from tempfile import TemporaryDirectory
+import unittest
+
+sys.path.insert(0, str(Path(__file__).parent))
+import last_opp  # noqa: E402
+import pakk  # noqa: E402
+
+INDEKS = """k -23 6466 f 5
+m -23 6466 f 5
+k -22 6466 1
+m -22 6466 1
+k -18 6463 f 5
+m -18 6463 0
+k 101 6463 3
+m 101 6463 0
+g -6 1616 f 5
+g -5 1615 1
+"""
+
+
+class FalskR2:
+    def __init__(self):
+        self.filer, self.rekkje, self.feil_etter = {}, [], None
+
+    def get_paginator(self, _):
+        return self
+
+    def paginate(self, Bucket, Prefix):
+        yield {"Contents": [{"Key": k, "ETag": f'"{hashlib.md5(v).hexdigest()}"'}
+                            for k, v in self.filer.items() if k.startswith(Prefix)]}
+
+    def put_object(self, Bucket, Key, Body, **_):
+        if self.feil_etter is not None and len(self.filer) >= self.feil_etter:
+            raise OSError("brot")
+        self.filer[Key] = Body
+        self.rekkje.append(Key)
+
+
+class Publisering(unittest.TestCase):
+    def setUp(self):
+        self.mappe = TemporaryDirectory()
+        self.addCleanup(self.mappe.cleanup)
+        rot = Path(self.mappe.name)
+        self.ut, self.pakke, self.kjelde = rot / "ut", rot / "pakke", rot / "kjelde.zip"
+        self.ut.mkdir()
+        self.kjelde.write_bytes(b"kjelde")
+        (self.ut / "indeks.txt").write_text(INDEKS)
+        for linje in INDEKS.splitlines():
+            slag, x, y, v = linje.split()[:4]
+            if v == "f":
+                (self.ut / f"{slag}{x}_{y}.gz").write_bytes(f"{slag}{x}"[:5].encode())
+
+    def pakk(self, omrade="0000_Norge", mappe=None):
+        return pakk.pakk(self.ut, mappe or self.pakke, omrade, [self.kjelde])
+
+    def test_indeksen_gir_same_svar_som_byggjaren(self):
+        self.pakk()
+        info = json.loads((self.pakke / "generasjon.json").read_text())
+        fasit = pakk.les_indeks(INDEKS)
+        for slag, (namn, _, _) in pakk.NIVAA.items():
+            data = gzip.decompress((self.pakke / f"{namn}.indeks").read_bytes())
+            nett = info["nivaa"][namn]
+            for y in range(nett["nord"] - nett["rader"] - 1, nett["nord"] + 3):
+                for x in range(nett["vest"] - 2, nett["vest"] + nett["kolonnar"] + 6):
+                    venta = {"f": 2, "1": 1}.get(fasit[slag].get((x, y)), 0)
+                    self.assertEqual(pakk.slaa_opp(data, nett, x, y), venta, (namn, x, y))
+
+    def test_filer_og_klassearkiv(self):
+        self.pakk()
+        self.assertEqual([p.name for p in (self.pakke / "1m").iterdir()], ["-23_6466.bin"])
+        with tarfile.open(self.pakke / "klassar" / "-1_64.tar") as tar:
+            self.assertEqual(tar.getnames(), ["-23_6466.bin", "-18_6463.bin"])
+            self.assertEqual(tar.extractfile("-18_6463.bin").read(), b"k-18")
+
+    def test_generasjonen_foelgjer_kjelda(self):
+        rot = self.pakke.parent
+        a, b = self.pakk(), self.pakk(mappe=rot / "b")
+        self.kjelde.write_bytes(b"ny")
+        self.assertEqual(a, b)
+        self.assertNotEqual(a, self.pakk(mappe=rot / "c"))
+
+    def test_opplasting_kan_takast_opp_att_og_avsluttar_sist(self):
+        gen = self.pakk()
+        r2 = FalskR2()
+        r2.feil_etter = 3
+        with self.assertRaises(OSError):
+            last_opp.last_opp(r2, "b", self.pakke, True, traadar=1)
+        self.assertFalse(any(k.endswith(".json") for k in r2.filer))
+        r2.feil_etter = None
+        last_opp.last_opp(r2, "b", self.pakke, True, traadar=1)
+        self.assertEqual(r2.rekkje[-2:], [f"sjomaske/v1/g{gen}/generasjon.json", "sjomaske/v1/gjeldande.json"])
+        self.assertEqual(len(r2.rekkje), len(set(r2.rekkje)))
+
+    def test_skriv_aldri_over(self):
+        gen = self.pakk()
+        r2 = FalskR2()
+        r2.filer[f"sjomaske/v1/g{gen}/1m.indeks"] = b"anna"
+        with self.assertRaises(ValueError):
+            last_opp.last_opp(r2, "b", self.pakke)
+        self.assertEqual(r2.rekkje, [])
+
+    def test_fylke_kan_ikkje_bli_gjeldande(self):
+        self.pakk("11_Rogaland")
+        r2 = FalskR2()
+        with self.assertRaises(ValueError):
+            last_opp.last_opp(r2, "b", self.pakke, True)
+        self.assertEqual(r2.filer, {})
+
+
+if __name__ == "__main__":
+    unittest.main()
