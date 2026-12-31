@@ -1,0 +1,385 @@
+{
+  "epsg": 25832,
+  "referanseKodeCommit": "c21a4d2894f48ada8cf7cc60909a20a2f0818992",
+  "arkiv": {
+    "tagg": "sjomaske-pilot-kjelder-2026-12-18",
+    "fil": "sjomaske-pilot-kjelder-2026-12-18.tar.gz",
+    "sha256": "062c07bb333b7018c6a5122178a24ac083e2ec5116d9811ad63d55ff56eed6c6"
+  },
+  "hogde": {
+    "kjelde": "NHM_DTM_25832",
+    "radiusM": 25000,
+    "observatorM": 1.7,
+    "uttekne": "2026-12-07"
+  },
+  "gml": [
+    {
+      "id": "dybdedata",
+      "fil": "Basisdata_3901_Horten_25832_Dybdedata_GML.zip",
+      "gml": "Basisdata_3901_Horten_25832_Dybdedata_GML.gml",
+      "metadata": "https://kartkatalog.geonorge.no/metadata/uuid/2751aacf-5472-4850-a208-3532a51c529a",
+      "sistEndra": "Mon, 16 Nov 2026 22:16:38 GMT",
+      "sha256": "e1e80e7533b7d8d724e8a951b07d54c8b7e94dca95d16c5fe01d92a7ac92e7c8"
+    },
+    {
+      "id": "innsjo",
+      "fil": "Basisdata_3901_Horten_25832_N50Kartdata_GML.zip",
+      "gml": "Basisdata_3901_Horten_25832_N50Arealdekke_GML.gml",
+      "metadata": "https://kartkatalog.geonorge.no/metadata/uuid/ea192681-d039-42ec-b1bc-f3ce04c189ac",
+      "sistEndra": "Fri, 04 Dec 2026 05:57:44 GMT",
+      "sha256": "e285775b2a09750aa7d49023791ec1e9144a23f3720f6703f2d20dcba7487248"
+    }
+  ],
+  "utsnitt": [
+    {
+      "id": "borre",
+      "namn": "Borrehaugene (landkontroll)",
+      "flis": false,
+      "senter": [
+        583580.5,
+        6583811.5
+      ],
+      "ramme": [
+        583360,
+        6583591,
+        583801,
+        6584032
+      ],
+      "tiff": [
+        {
+          "fil": "borre-1m.tif",
+          "storleik": 501,
+          "celleM": 1,
+          "sha256": "df51554d7f9d5e63eeb095987d958263cf00aa0b0be29c6b472e37e04d3124f1"
+        },
+        {
+          "fil": "borre-10m.tif",
+          "storleik": 801,
+          "celleM": 10,
+          "sha256": "dbf6a51974d33ea8e5909b1cec3c7b1c15c189eda34f5764799d90f612915ed7"
+        },
+        {
+          "fil": "borre-25m.tif",
+          "storleik": 961,
+          "celleM": 25,
+          "sha256": "93df3f913abf42e453f6dd53b4895ada191b7c5f5d3d4b2501f6aede5413d6b4"
+        },
+        {
+          "fil": "borre-50m.tif",
+          "storleik": 1001,
+          "celleM": 50,
+          "sha256": "0e83586601afc1d481d7dbd56edc7841d69b56049964f8fbe18b7b88cbced85d"
+        }
+      ],
+      "referanse": {
+        "bakkeZ": 19.044626235961914,
+        "vinklar": "4f857dd23fb90648140e632984caae0f3d5c067bde98e89be8813338e0f7f75a",
+        "avstand": "4eea00a7aee8c8343a535aa3c28b5b206e025865e65d83130486ceaff38701b5",
+        "forskyving": "851008f7f4ed711e1e75b87bffa7f49d080fa745001818a6f1b3a611c4b1444c",
+        "manglar": "8f581abe9ac6c2c0422f8b796d394af482b4a11e84987c6d11170291cdc0db19"
+      },
+      "etterReferanse": {
+        "fyltePerRing": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "usikreFor": 191,
+        "usikreSektorar": 191
+      }
+    },
+    {
+      "id": "borre-kyst",
+      "namn": "Borre kyst (høgdekontroll)",
+      "flis": true,
+      "senter": [
+        583825.5,
+        6583811.5
+      ],
+      "ramme": [
+        583605,
+        6583591,
+        584046,
+        6584032
+      ],
+      "tiff": [
+        {
+          "fil": "borre-kyst-1m.tif",
+          "storleik": 501,
+          "celleM": 1,
+          "sha256": "e9f19d30159293e32760716e188d4f6b80e924f7d09eb0e378a494183673dfe5"
+        },
+        {
+          "fil": "borre-kyst-10m.tif",
+          "storleik": 801,
+          "celleM": 10,
+          "sha256": "97f48ae6cf3f9d5a3e25d7b056ac385d828b3a77fc21977f982b1163f71a0383"
+        },
+        {
+          "fil": "borre-kyst-25m.tif",
+          "storleik": 961,
+          "celleM": 25,
+          "sha256": "87ba02784ae34d2ef91e5804329bb3858dbf677603eade31c4b2e983d67991bc"
+        },
+        {
+          "fil": "borre-kyst-50m.tif",
+          "storleik": 1001,
+          "celleM": 50,
+          "sha256": "94f3e2b4cb49a011e2472f0d8845c188ff338b454877c76bc7fd085e2871cefa"
+        }
+      ],
+      "referanse": {
+        "bakkeZ": 3.804926633834839,
+        "vinklar": "643aaea5957d1ee1c44c2d2f1ca51dfd1ce9b0d18da632cc4956b5e4cc76705b",
+        "avstand": "860a5e101fbeec77111ee904dad30b82abc7f82f109f1f7bc3acd9e3381bd49f",
+        "forskyving": "40765ef0064e3199d3bef799b5dd03838807a4482b75166501bdb5382329c7a8",
+        "manglar": "8f581abe9ac6c2c0422f8b796d394af482b4a11e84987c6d11170291cdc0db19"
+      },
+      "etterReferanse": {
+        "fyltePerRing": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "usikreFor": 191,
+        "usikreSektorar": 191
+      }
+    },
+    {
+      "id": "vealos",
+      "namn": "Vealøs (Horten)",
+      "flis": true,
+      "senter": [
+        584545.5,
+        6590367.5
+      ],
+      "ramme": [
+        584145,
+        6589967,
+        584946,
+        6590768
+      ],
+      "tiff": [
+        {
+          "fil": "vealos-1m.tif",
+          "storleik": 501,
+          "celleM": 1,
+          "sha256": "1154a3cb6536fa72770456e42e694ec8d25b7453d845b8ff6746e8bd4f01ddb3"
+        },
+        {
+          "fil": "vealos-10m.tif",
+          "storleik": 801,
+          "celleM": 10,
+          "sha256": "4139911d0d314f0dfa0d5037f03753a945a5e35a24bb12d9f038ba35f8e8fe95"
+        },
+        {
+          "fil": "vealos-25m.tif",
+          "storleik": 961,
+          "celleM": 25,
+          "sha256": "edd6a8a71aaa2c22354964e901b399d2c206a89bcddca4823dabe1632e0437c3"
+        },
+        {
+          "fil": "vealos-50m.tif",
+          "storleik": 1001,
+          "celleM": 50,
+          "sha256": "c822a7f27af470dd68b4d73fe62efdfe9319e2269c5b37c9629a73663b4d52c4"
+        }
+      ],
+      "referanse": {
+        "bakkeZ": 5.395733833312988,
+        "vinklar": "c1be6ebeb4719fc43254b414f5eb0a5eb2c456ecd4550892e10fae6f092b4679",
+        "avstand": "e2713998043d544f13b9813e96142290eef4c16b17b697fd757c86423a8cad84",
+        "forskyving": "c6c0a8e97017d6f2f24de0a661253e28f18c0f5951dfb05e11f53a92bbed8bb9",
+        "manglar": "1a1eaac7496d514a8787dde218d4735de4034c3276ff4d33fb78e53cd3c254dd"
+      },
+      "etterReferanse": {
+        "fyltePerRing": [
+          20403,
+          1061,
+          0,
+          0
+        ],
+        "usikreFor": 239,
+        "usikreSektorar": 239
+      }
+    },
+    {
+      "id": "skjergard",
+      "namn": "Skjergardskontroll",
+      "flis": true,
+      "senter": [
+        585868.5,
+        6581107.5
+      ],
+      "ramme": [
+        585468,
+        6580707,
+        586269,
+        6581508
+      ],
+      "tiff": [
+        {
+          "fil": "skjergard-1m.tif",
+          "storleik": 501,
+          "celleM": 1,
+          "sha256": "36dbe50c56cd68e7e442512629eb9afc3b1a5350fa2d1c8940b501f12e7016c2"
+        },
+        {
+          "fil": "skjergard-10m.tif",
+          "storleik": 801,
+          "celleM": 10,
+          "sha256": "f878498f45995d1d956d6ebcb69bda0e4efdbb253114f26d1b500f778dab90ab"
+        },
+        {
+          "fil": "skjergard-25m.tif",
+          "storleik": 961,
+          "celleM": 25,
+          "sha256": "774d369b89e7198d84966265b52b438d985d9f322dd8f69c90a4583769fa2c4d"
+        },
+        {
+          "fil": "skjergard-50m.tif",
+          "storleik": 1001,
+          "celleM": 50,
+          "sha256": "13b63a640e93afab7208a7fd486bba6351f2d243bdc90265320ae6fe9070da3c"
+        }
+      ],
+      "referanse": {
+        "bakkeZ": 4.353700637817383,
+        "vinklar": "511ff04b4df162478d5691187f084e38940cfbced3e31959cbf42537ad352257",
+        "avstand": "07ca92447596ad031ba69d1ebe5953b2ebd77408ea6f0df64b59011270442030",
+        "forskyving": "5a30fd196fc34f0860afad06f4a4b3271a8c35054ffdba97ce8e08749ec952bf",
+        "manglar": "d10fabba4fdc23903cec98250dcc7da2d0c0ad33609f412d9eb73c55a7fd811e"
+      },
+      "etterReferanse": {
+        "fyltePerRing": [
+          96401,
+          526,
+          0,
+          0
+        ],
+        "usikreFor": 357,
+        "usikreSektorar": 255
+      }
+    },
+    {
+      "id": "borrevannet",
+      "namn": "Borrevannet",
+      "flis": true,
+      "ventarUendraProfil": true,
+      "senter": [
+        581262.5,
+        6586756.5
+      ],
+      "ramme": [
+        581152,
+        6586646,
+        581373,
+        6586867
+      ],
+      "tiff": [
+        {
+          "fil": "borrevannet-1m.tif",
+          "storleik": 501,
+          "celleM": 1,
+          "sha256": "6caa0bce4ffb2ddcfb995b574461f57a7d00a3c0e07d7d47d853d26af18f7ee4"
+        },
+        {
+          "fil": "borrevannet-10m.tif",
+          "storleik": 801,
+          "celleM": 10,
+          "sha256": "6c940d9bfec31da50011f610e24b77ad088a498f28258088da945ae884c0222c"
+        },
+        {
+          "fil": "borrevannet-25m.tif",
+          "storleik": 961,
+          "celleM": 25,
+          "sha256": "90d6896a7b9ec82b90408f237a22b6017e27bff69e5011bfe6a77ef733e8e68f"
+        },
+        {
+          "fil": "borrevannet-50m.tif",
+          "storleik": 1001,
+          "celleM": 50,
+          "sha256": "18618449467c404b72a46a6c0a44ae32b26fe787f2c2ac874e6a568d861d6271"
+        }
+      ],
+      "referanse": {
+        "bakkeZ": 7.6866912841796875,
+        "vinklar": "44e882d858db26296792f98ed34c41af5d281447b3472e36fa016893826279c0",
+        "avstand": "73adbf6f5c6b894566188a89fbab950a1042524ab76df5302347f53d9c6caffc",
+        "forskyving": "cd9711c6cfbc1d9e872a6d4177cfb87ff9b707a47a18993572702a74f716307e",
+        "manglar": "2155d58884bfb6569e2c1754b72ab17ff73b2c300d9d3a15e89fc65cd559115e"
+      },
+      "etterReferanse": {
+        "fyltePerRing": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "usikreFor": 143,
+        "usikreSektorar": 143
+      }
+    },
+    {
+      "id": "dekningshol",
+      "namn": "Dekningshol (utan djupnedata)",
+      "flis": true,
+      "ventarUendraVinklar": true,
+      "senter": [
+        577843.5,
+        6590616.5
+      ],
+      "ramme": [
+        577623,
+        6590396,
+        578064,
+        6590837
+      ],
+      "tiff": [
+        {
+          "fil": "dekningshol-1m.tif",
+          "storleik": 501,
+          "celleM": 1,
+          "sha256": "7e506617ddc345ffb3e1e3fc0280511ac4e41f27502c4a391ddcbdd31aa5ff14"
+        },
+        {
+          "fil": "dekningshol-10m.tif",
+          "storleik": 801,
+          "celleM": 10,
+          "sha256": "823a2ea3342085204f625730c2ed11d27129724aa3e581bb5a97e9e16599b3b6"
+        },
+        {
+          "fil": "dekningshol-25m.tif",
+          "storleik": 961,
+          "celleM": 25,
+          "sha256": "ff43ae47a45a265e65499d3729294a8e51653e9a9935514e9fe478da438d8c5b"
+        },
+        {
+          "fil": "dekningshol-50m.tif",
+          "storleik": 1001,
+          "celleM": 50,
+          "sha256": "a085fd3198597d8b01ce9f43a06254abff516c658b75ca5601171a8f1a56dccf"
+        }
+      ],
+      "referanse": {
+        "bakkeZ": 13.862604141235352,
+        "vinklar": "0195aadc8912e7e11aaae3da70f6f195da79562a669e25bbf0fb2aaaecf914eb",
+        "avstand": "434470695feedcaa07d9e93a3a962be552c96c679b28f5e9f4ac43d40cf2a62b",
+        "forskyving": "2b35309740d84f57bd709c8f327088a945476a39ef4d183ae5668972b7e9047f",
+        "manglar": "93913e7c3c95241d851493b2168eba2a26edbea44ae58c23b097794293b990dd"
+      },
+      "etterReferanse": {
+        "fyltePerRing": [
+          27534,
+          0,
+          0,
+          0
+        ],
+        "usikreFor": 142,
+        "usikreSektorar": 127
+      }
+    }
+  ]
+}

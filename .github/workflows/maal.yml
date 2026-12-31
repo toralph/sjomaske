@@ -1,0 +1,53 @@
+name: Mål landsbygget
+
+on:
+  workflow_dispatch:
+    inputs:
+      omrade:
+        description: Område
+        type: choice
+        options: ["11_Rogaland", "0000_Norge"]
+        default: "11_Rogaland"
+
+permissions:
+  contents: read
+
+jobs:
+  maal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Bygg, test og mål
+        env:
+          OMRADE: ${{ inputs.omrade }}
+        run: |
+          nproc; free -h; df -h /
+          docker run --rm \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
+            --env OMRADE --env PYTHONDONTWRITEBYTECODE=1 \
+            debian:13.6-slim@sha256:d7e12182ce18b85b93007c1dedf31f2d29e01ccf3182cc4017c709b6259bc132 \
+            sh -euc '
+              apt-get update -qq
+              apt-get install -yq --no-install-recommends ca-certificates curl unzip time g++ libdeflate-dev libgdal-dev=3.10.3+dfsg-1 python3-gdal=3.10.3+dfsg-1 python3-numpy=1:2.2.4+ds-1 >/dev/null
+              src=/repo/verktoy/maaling/sjomaske
+              g++ -std=c++17 -O3 $(gdal-config --cflags) $src/landsmaal.cpp $(gdal-config --libs) -ldeflate -o /tmp/landsmaal
+              /usr/bin/python3 -m unittest discover -s $src -p "test_*.py"
+              /usr/bin/python3 $src/test_landsmaal.py /tmp/landsmaal
+              mkdir /tmp/data /tmp/ut
+              cd /tmp/data
+              for lag in Dybdedata N50Kartdata; do
+                fil=Basisdata_${OMRADE}_25833_${lag}_FGDB.zip
+                curl -fsSL --retry 3 "https://nedlasting.geonorge.no/geonorge/Basisdata/$lag/FGDB/$fil" -o "$fil"
+                ls -l "$fil"; unzip -q "$fil"; rm "$fil"
+              done
+              du -sh /tmp/data
+              cd /tmp/ut
+              /usr/bin/time -v /tmp/landsmaal fgdb \
+                /tmp/data/Basisdata_${OMRADE}_25833_Dybdedata_FGDB.gdb \
+                /tmp/data/Basisdata_${OMRADE}_25833_N50Kartdata_FGDB.gdb
+              ls -l indeks.txt; sha256sum indeks.txt
+            '
