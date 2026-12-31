@@ -1,4 +1,4 @@
-"""Pakk resultatet frå `landsmaal fgdb-filer` til generasjonar for R2 (kartapp #892, ADR-0048 og ADR-0052).
+"""Pakk resultatet frå `landsmaal fgdb-filer` til generasjonar for R2 (kartapp #892, ADR-0048 og ADR-0053).
 
 Bruk: pakk.py <resultatmappe> <ny mappe> <område> <kjeldefil> [<kjeldefil> …]
 
