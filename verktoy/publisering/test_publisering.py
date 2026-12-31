@@ -61,10 +61,10 @@ class Publisering(unittest.TestCase):
 
     def test_indeksen_gir_same_svar_som_byggjaren(self):
         self.pakk()
-        info = json.loads((self.pakke / "generasjon.json").read_text())
+        info = json.loads((self.pakke / "maske" / "generasjon.json").read_text())
         fasit = pakk.les_indeks(INDEKS)
         for slag, (namn, _, _) in pakk.NIVAA.items():
-            data = gzip.decompress((self.pakke / f"{namn}.indeks").read_bytes())
+            data = gzip.decompress((self.pakke / "maske" / f"{namn}.indeks").read_bytes())
             nett = info["nivaa"][namn]
             for y in range(nett["nord"] - nett["rader"] - 1, nett["nord"] + 3):
                 for x in range(nett["vest"] - 2, nett["vest"] + nett["kolonnar"] + 6):
@@ -73,20 +73,29 @@ class Publisering(unittest.TestCase):
 
     def test_filer_og_klassearkiv(self):
         self.pakk()
-        self.assertEqual([p.name for p in (self.pakke / "1m").iterdir()], ["-23_6466.bin"])
+        self.assertEqual([p.name for p in (self.pakke / "maske" / "1m").iterdir()], ["-23_6466.bin"])
         with tarfile.open(self.pakke / "klassar" / "-1_64.tar") as tar:
             self.assertEqual(tar.getnames(), ["-23_6466.bin", "-18_6463.bin"])
             self.assertEqual(tar.extractfile("-18_6463.bin").read(), b"k-18")
 
-    def test_generasjonen_foelgjer_kjelda(self):
+    def test_ny_kjelde_med_same_innhald_gir_same_generasjon(self):
         rot = self.pakke.parent
-        a, b = self.pakk(), self.pakk(mappe=rot / "b")
+        a = self.pakk()
         self.kjelde.write_bytes(b"ny")
-        self.assertEqual(a, b)
-        self.assertNotEqual(a, self.pakk(mappe=rot / "c"))
+        self.assertEqual(a, self.pakk(mappe=rot / "b"))
+
+    def test_klasseendring_roerer_ikkje_maska_men_sjoeendring_gjer(self):
+        rot = self.pakke.parent
+        gen, klassar = self.pakk()
+        (self.ut / "k-18_6463.gz").write_bytes(b"innsj")
+        gen2, klassar2 = self.pakk(mappe=rot / "b")
+        self.assertEqual(gen, gen2)
+        self.assertNotEqual(klassar, klassar2)
+        (self.ut / "indeks.txt").write_text(INDEKS.replace("m -18 6463 0", "m -18 6463 1"))
+        self.assertNotEqual(gen, self.pakk(mappe=rot / "c")[0])
 
     def test_opplasting_kan_takast_opp_att_og_avsluttar_sist(self):
-        gen = self.pakk()
+        gen, klassar = self.pakk()
         r2 = FalskR2()
         r2.feil_etter = 3
         with self.assertRaises(OSError):
@@ -94,11 +103,27 @@ class Publisering(unittest.TestCase):
         self.assertFalse(any(k.endswith(".json") for k in r2.filer))
         r2.feil_etter = None
         last_opp.last_opp(r2, "b", self.pakke, True, traadar=1)
-        self.assertEqual(r2.rekkje[-2:], [f"sjomaske/v1/g{gen}/generasjon.json", "sjomaske/v1/gjeldande.json"])
+        self.assertEqual([k for k in r2.rekkje if k.endswith(".json")], [
+            f"sjomaske/v1/g{gen}/generasjon.json",
+            f"sjomaske/v1/klassar/k{klassar}/generasjon.json",
+            "sjomaske/v1/gjeldande.json",
+        ])
+        self.assertEqual(r2.rekkje[-1], "sjomaske/v1/gjeldande.json")
         self.assertEqual(len(r2.rekkje), len(set(r2.rekkje)))
 
+    def test_uendra_generasjon_blir_ikkje_lasta_opp_paa_nytt(self):
+        self.pakk()
+        r2 = FalskR2()
+        last_opp.last_opp(r2, "b", self.pakke, traadar=1)
+        foer, r2.rekkje = dict(r2.filer), []
+        self.kjelde.write_bytes(b"ny")
+        ny = self.pakke.parent / "b"
+        self.pakk(mappe=ny)
+        last_opp.last_opp(r2, "b", ny, traadar=1)
+        self.assertEqual((r2.filer, r2.rekkje), (foer, []))
+
     def test_skriv_aldri_over(self):
-        gen = self.pakk()
+        gen, _ = self.pakk()
         r2 = FalskR2()
         r2.filer[f"sjomaske/v1/g{gen}/1m.indeks"] = b"anna"
         with self.assertRaises(ValueError):

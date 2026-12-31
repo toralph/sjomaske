@@ -1,13 +1,18 @@
-"""Pakk resultatet frå `landsmaal fgdb-filer` til éin generasjon for R2 (kartapp #892, ADR-0048).
+"""Pakk resultatet frå `landsmaal fgdb-filer` til generasjonar for R2 (kartapp #892, ADR-0048 og ADR-0052).
 
 Bruk: pakk.py <resultatmappe> <ny mappe> <område> <kjeldefil> [<kjeldefil> …]
 
-Innhaldet i den nye mappa:
+maske/ er det appen les:
   1m/{x}_{y}.bin, 25m/{x}_{y}.bin   1 bit per celle, gzip. Berre blanda fliser.
   1m.indeks, 25m.indeks             2 bit per flis, gzip: 0 utan sjø, 1 heilt sjø, 2 har fil.
-  klassar/{X}_{Y}.tar               8 bit-klassane, samla per 100 × 100 km. Appen les dei ikkje.
-  indeks.txt.gz                     Full indeks frå byggjaren, òg med klassen til einsarta fliser.
   generasjon.json                   Rutenett, format, kjelder og kreditering. Blir lasta opp sist.
+klassar/ er grunnlaget for kontroll og seinare analysar:
+  {X}_{Y}.tar                       8 bit-klassane, samla per 100 × 100 km.
+  indeks.txt.gz                     Full indeks frå byggjaren, òg med klassen til einsarta fliser.
+  generasjon.json                   Kjelder, og kva maskegenerasjon klassane høyrer til.
+
+Kvar del får generasjon etter sitt eige innhald. Ei ny kjeldefil som gir same maske, gir då same
+maskegenerasjon, også når klassane (til dømes ein innsjø) er endra.
 """
 
 import gzip
@@ -22,6 +27,7 @@ import tarfile
 import numpy as np
 
 FORMAT = 1
+SLUTT = "generasjon.json"
 KLASSEBLOKK = 100  # kilometerfliser per side
 NIVAA = {"m": ("1m", 1, 1000), "g": ("25m", 25, 4000)}
 UTAN, SJO, FIL = 0, 1, 2
@@ -71,7 +77,7 @@ def skriv_klassar(kjelde, maal, fliser):
     for (x, y), v in fliser.items():
         if v == "f":
             blokker.setdefault((x // KLASSEBLOKK, y // KLASSEBLOKK), []).append((x, y))
-    maal.mkdir()
+    maal.mkdir(parents=True)
     for (bx, by), liste in blokker.items():
         with tarfile.open(maal / f"{bx}_{by}.tar", "w", format=tarfile.USTAR_FORMAT) as tar:
             for x, y in sorted(liste):
@@ -87,46 +93,45 @@ def sjekksum(sti):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def pakk(kjelde, maal, omrade, kjeldefiler):
-    raa = (kjelde / "indeks.txt").read_bytes()
-    indeks = les_indeks(raa.decode())
-    maal.mkdir(parents=True)
-    nivaa = {}
-    for slag, (namn, celle, flis) in NIVAA.items():
-        data, nett = pakk_nivaa(indeks[slag])
-        (maal / f"{namn}.indeks").write_bytes(gzip.compress(data, 9, mtime=0))
-        (maal / namn).mkdir()
-        tal = 0
-        for (x, y), v in indeks[slag].items():
-            if v == "f":
-                os.link(kjelde / f"{slag}{x}_{y}.gz", maal / namn / f"{x}_{y}.bin")
-                tal += 1
-        nivaa[namn] = {"celleM": celle, "flisM": flis, **nett, "filer": tal}
-    arkiv = skriv_klassar(kjelde, maal / "klassar", indeks["k"])
-    (maal / "indeks.txt.gz").write_bytes(gzip.compress(raa, 9, mtime=0))
-    # ADR-0048: generasjonen følgjer av kjelder, klassereglar, rutenett og format.
-    grunnlag = {
-        "format": FORMAT,
-        "omrade": omrade,
-        "epsg": 25833,
-        "byggjar": sjekksum(BYGGJAR),
-        "pakkar": sjekksum(__file__),
-        "kjelder": {Path(f).name: sjekksum(f) for f in kjeldefiler},
-    }
-    sha = hashlib.sha256(json.dumps(grunnlag, sort_keys=True).encode()).hexdigest()
-    (maal / "generasjon.json").write_text(json.dumps({
-        "generasjon": sha[:16],
-        "sha256": sha,
-        **grunnlag,
-        "dtmGenerasjon": None,  # blir fylt ut når høgdedata har eigne generasjonar (kartapp #265)
-        "nivaa": nivaa,
-        "klassar": {"blokkKm": KLASSEBLOKK, "arkiv": arkiv},
+def merk(mappe, fast, kjelder, **anna):
+    """Skriv generasjon.json. Berre `fast` og filinnhaldet avgjer generasjonen; kjelder er opplysning."""
+    filer = {p.relative_to(mappe).as_posix(): sjekksum(p) for p in mappe.rglob("*") if p.is_file()}
+    sha = hashlib.sha256(json.dumps([fast, filer], sort_keys=True).encode()).hexdigest()
+    (mappe / SLUTT).write_text(json.dumps({
+        "generasjon": sha[:16], "sha256": sha, **fast, **anna, "byggjar": sjekksum(BYGGJAR), "kjelder": kjelder,
         "kreditering": "© Kartverket, Sjøkart – Dybdedata og N50 Kartdata, CC BY 4.0. Bearbeidde som rastermaske.",
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return sha[:16]
 
 
+def pakk(kjelde, maal, omrade, kjeldefiler):
+    raa = (kjelde / "indeks.txt").read_bytes()
+    indeks = les_indeks(raa.decode())
+    maske, klassar = maal / "maske", maal / "klassar"
+    maske.mkdir(parents=True)
+    nivaa = {}
+    for slag, (namn, celle, flis) in NIVAA.items():
+        data, nett = pakk_nivaa(indeks[slag])
+        (maske / f"{namn}.indeks").write_bytes(gzip.compress(data, 9, mtime=0))
+        (maske / namn).mkdir()
+        tal = 0
+        for (x, y), v in indeks[slag].items():
+            if v == "f":
+                os.link(kjelde / f"{slag}{x}_{y}.gz", maske / namn / f"{x}_{y}.bin")
+                tal += 1
+        nivaa[namn] = {"celleM": celle, "flisM": flis, **nett, "filer": tal}
+    skriv_klassar(kjelde, klassar, indeks["k"])
+    (klassar / "indeks.txt.gz").write_bytes(gzip.compress(raa, 9, mtime=0))
+
+    kjelder = {Path(f).name: sjekksum(f) for f in kjeldefiler}
+    felles = {"format": FORMAT, "omrade": omrade, "epsg": 25833}
+    # dtmGenerasjon blir fylt ut når høgdedata har eigne generasjonar (kartapp #265).
+    gen = merk(maske, {**felles, "dtmGenerasjon": None, "nivaa": nivaa}, kjelder)
+    klassegen = merk(klassar, {**felles, "blokkKm": KLASSEBLOKK, "maske": gen}, kjelder)
+    return gen, klassegen
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 5:
         sys.exit(__doc__)
-    print("Generasjon", pakk(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4:]))
+    print("Maske- og klassegenerasjon:", *pakk(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4:]))

@@ -15,14 +15,17 @@ R2-bøtta `kulturavtrykk-sjomaske`. Med **Set som gjeldande** byter appen til ha
 
 ```
 sjomaske/v1/gjeldande.json               kva generasjon appen skal bruke
-sjomaske/v1/g{generasjon}/
+sjomaske/v1/g{generasjon}/               maska, det einaste appen les
   generasjon.json                        rutenett, kjelder og kreditering (lasta opp sist)
   1m.indeks, 25m.indeks                  2 bit per flis: 0 utan sjø, 1 heilt sjø, 2 har fil
   1m/{x}_{y}.bin, 25m/{x}_{y}.bin        1 bit per celle, radvis frå nord
-  klassar/{X}_{Y}.tar                    alle klassane, samla per 100 × 100 km (ikkje for appen)
+sjomaske/v1/klassar/k{generasjon}/       alle klassane, for kontroll og analyse
+  generasjon.json                        kjelder og tilhøyrande maskegenerasjon
+  {X}_{Y}.tar                            klassefliser, samla per 100 × 100 km
   indeks.txt.gz                          full indeks frå byggjaren
 ```
 
+Generasjonen følgjer innhaldet: nye kjeldefiler som gir same maske, gir same generasjon og inga ny opplasting.
 Fliser og indeksar er pakka med gzip som filinnhald, utan `Content-Encoding`. Koordinatane er EPSG:25833,
 og `{x}_{y}` er sørvesthjørnet delt på flisstorleiken. `slaa_opp` i `pakk.py` viser korleis indeksen blir lesen.
 

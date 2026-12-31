@@ -73,7 +73,7 @@ jobs:
               /usr/bin/python3 $pub/pakk.py /ut/fliser /ut/pakke "$OMRADE" /tmp/data/*.zip
             '
           cd "$RUNNER_TEMP/ut/pakke"
-          cat generasjon.json; ls -l
+          cat maske/generasjon.json klassar/generasjon.json; ls -l maske
           echo "Filer: $(find . -type f | wc -l), storleik: $(du -sh --apparent-size . | cut -f1)"
 
       - name: Last opp til R2
